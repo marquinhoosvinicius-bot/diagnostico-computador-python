@@ -1,0 +1,14 @@
+# Arquivos temporários do Python
+__pycache__/
+*.pyc
+
+# Arquivos gerados pelo PyInstaller
+build/
+dist/
+
+# Ambiente virtual
+venv/
+.venv/
+
+# Arquivo de configuração do PyInstaller
+*.spec
