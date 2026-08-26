@@ -1,5 +1,22 @@
-import psutil
+import json
+import socket
 import subprocess
+import psutil
+
+
+def testar_conexao_porta(host, porta, timeout=3):
+    """Testa a conectividade TCP em um host e porta específicos usando Sockets."""
+    try:
+        with socket.create_connection((host, porta), timeout=timeout):
+            return True, "CONEXÃO BEM-SUCEDIDA"
+    except socket.timeout:
+        return False, "TIMEOUT (Sem resposta)"
+    except ConnectionRefusedError:
+        return False, "CONEXÃO RECUSADA (Porta fechada/bloqueada)"
+    except socket.gaierror:
+        return False, "ENDEREÇO/HOST INVÁLIDO"
+    except Exception as erro:
+        return False, f"FALHA: {erro}"
 
 
 def verificar_firewall():
@@ -49,12 +66,8 @@ def verificar_antivirus():
         if resultado.returncode != 0 or not resultado.stdout.strip():
             return []
 
-        import json
-
         dados = json.loads(resultado.stdout)
 
-        # Quando existe apenas um antivírus, o PowerShell pode retornar
-        # um objeto em vez de uma lista.
         if isinstance(dados, dict):
             dados = [dados]
 
@@ -85,7 +98,6 @@ def formatar_gb(valor):
 
 def verificar_discos():
     """Lista as unidades de armazenamento do computador."""
-
     discos = []
 
     for particao in psutil.disk_partitions():
@@ -107,7 +119,6 @@ def verificar_discos():
 
 def verificar_memoria():
     """Obtém informações da memória RAM."""
-
     memoria = psutil.virtual_memory()
 
     return {
@@ -120,7 +131,6 @@ def verificar_memoria():
 
 def verificar_processador():
     """Obtém informações do processador."""
-
     return {
         "nome": subprocess.run(
             [
@@ -136,34 +146,27 @@ def verificar_processador():
         ).stdout.strip(),
 
         "nucleos": psutil.cpu_count(logical=False),
-
         "threads": psutil.cpu_count(logical=True),
-
         "uso": psutil.cpu_percent(interval=1)
     }
 
 
 def main():
-
     print("=" * 55)
-    print("           DIAGNÓSTICO DO COMPUTADOR")
+    print("         DIAGNÓSTICO DO COMPUTADOR")
     print("=" * 55)
 
     # --------------------------------------------------
     # FIREWALL
     # --------------------------------------------------
-
     firewall = verificar_firewall()
-
     print("\n[ FIREWALL ]")
     print(f"Status: {firewall}")
 
     # --------------------------------------------------
     # ANTIVÍRUS
     # --------------------------------------------------
-
     antivirus = verificar_antivirus()
-
     print("\n[ ANTIVÍRUS ]")
 
     if antivirus:
@@ -176,15 +179,11 @@ def main():
     # --------------------------------------------------
     # DISCOS
     # --------------------------------------------------
-
     discos = verificar_discos()
-
     print("\n[ UNIDADES DE ARMAZENAMENTO ]")
 
     encontrou_c = False
-
     for disco in discos:
-
         print(f"\nUnidade: {disco['unidade']}")
         print(f"Espaço total : {disco['total']:.2f} GB")
         print(f"Espaço usado : {disco['usado']:.2f} GB")
@@ -199,9 +198,7 @@ def main():
     # --------------------------------------------------
     # MEMÓRIA RAM
     # --------------------------------------------------
-
     memoria = verificar_memoria()
-
     print("\n[ MEMÓRIA RAM ]")
     print(f"Memória total     : {memoria['total']:.2f} GB")
     print(f"Memória utilizada : {memoria['usado']:.2f} GB")
@@ -211,9 +208,7 @@ def main():
     # --------------------------------------------------
     # PROCESSADOR
     # --------------------------------------------------
-
     processador = verificar_processador()
-
     print("\n[ PROCESSADOR ]")
     print(f"Modelo           : {processador['nome']}")
     print(f"Núcleos físicos  : {processador['nucleos']}")
@@ -221,9 +216,38 @@ def main():
     print(f"Uso atual        : {processador['uso']:.1f}%")
 
     # --------------------------------------------------
+    # TESTE DE COMUNICAÇÃO DE PORTAS (PADRÃO)
+    # --------------------------------------------------
+    print("\n[ TESTE RÁPIDO DE PORTAS (LOCALHOST / GOOGLE) ]")
+    host_padrao = "google.com"
+    
+    for porta in [22, 443]:
+        sucesso, msg = testar_conexao_porta(host_padrao, porta)
+        status = "ABERTA / ACESSÍVEL" if sucesso else "FECHADA / BLOQUEADA"
+        print(f"Porta {porta} ({host_padrao}): {status} - {msg}")
+
+    # --------------------------------------------------
+    # TESTE PERSONALIZADO DE REDE (OPCIONAL)
+    # --------------------------------------------------
+    print("\n" + "-" * 55)
+    opcao = input("Deseja testar a conexão com um endereço/IP específico? (S/N): ").strip().upper()
+
+    if opcao == "S":
+        host_destino = input("Digite o endereço ou IP de destino: ").strip()
+
+        if host_destino:
+            print(f"\nTestando conectividade TCP para: {host_destino}")
+            
+            for porta in [22, 443]:
+                sucesso, msg = testar_conexao_porta(host_destino, porta)
+                status = "SUCESSO" if sucesso else "FALHA"
+                print(f" -> Porta {porta}: [{status}] {msg}")
+        else:
+            print("Endereço inválido fornecido.")
+
+    # --------------------------------------------------
     # FINAL
     # --------------------------------------------------
-
     print("\n" + "=" * 55)
     print("Diagnóstico concluído.")
     print("=" * 55)
